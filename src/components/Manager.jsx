@@ -16,20 +16,56 @@ function Manager() {
   })
   const [passwordArray, setPasswordArray] = useState([])
   
+  //get passwords from mongo database
+  const getpasswords=async()=>{
+try{
+let req = await fetch("http://localhost:3000");
+console.log(req)
+let passwords = await req.json();
+// console.log(passwords);
+setPasswordArray(passwords);
+}catch(err){
+  console.log(err);
+}
+  }
+
+
 
 useEffect(()=>{
-  let passwords = localStorage.getItem("passwords");
-  // let passwordArray;
-  if(passwords){
-    setPasswordArray(JSON.parse(passwords));
-  }else{
-    setPasswordArray([]);
-  }
+  //fetch passwords from mongo database
+  getpasswords();
+  //local storage code
+  // let passwords = localStorage.getItem("passwords");
+  // // let passwordArray;
+  // if(passwords){
+  //   setPasswordArray(JSON.parse(passwords));
+  // }else{
+  //   setPasswordArray([]);
+  // }
 },[])
 
 //save password function
-const savePassword = ()=>{
+const savePassword = async()=>{
+
+ //if any such id exist in the db, delete it first
+ await fetch("http://localhost:3000/",{
+    method:"DELETE",
+    headers:{
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({id:form.id})
+  });
+
+
+
   setPasswordArray([...passwordArray, {...form,id:uuidv4()}]);
+  await fetch("http://localhost:3000/",{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({...form,id:uuidv4()})
+  });
   localStorage.setItem("passwords", JSON.stringify([...passwordArray, {...form,id:uuidv4()}]));
   console.log(passwordArray);
   setForm({
@@ -48,12 +84,19 @@ const savePassword = ()=>{
               });
 }
 //delete password function
-const deletePassword = (id)=>{
+const deletePassword = async(id)=>{
   let c = confirm("Are you sure you want to delete this password?");
   if(!c) return;
   console.log("delete",id);
   setPasswordArray(passwordArray.filter(item=>item.id!==id))
-  localStorage.setItem("passwords", JSON.stringify(passwordArray.filter(item=>item.id!==id)));
+  // localStorage.setItem("passwords", JSON.stringify(passwordArray.filter(item=>item.id!==id)));
+  let res =await fetch("http://localhost:3000/",{
+    method:"DELETE",
+    headers:{
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({...form,id})
+  });
   toast.success("password deleted successfully! ✅", {
                 position: "top-right",
                 autoClose: 3000,
@@ -69,7 +112,7 @@ const deletePassword = (id)=>{
 const editPassword = (id)=>{
   console.log("edit",id);
   //put in form to edit
-  setForm(passwordArray.filter(item=>item.id===id)[0])
+  setForm({...passwordArray.filter(item=>item.id===id)[0],id:id})
   // delete from array
   setPasswordArray(passwordArray.filter(item=>item.id!==id))
 }
@@ -137,7 +180,7 @@ const copyText = (text)=>{
         <h2 className='text-2xl font-bold text-center m-4 text-green-700'>Saved Passwords</h2>
        {passwordArray.length===0 && <p className='text-center text-green-900 font-semibold text-xs'>No passwords saved yet. Add a password to get started!</p>}
        {passwordArray.length!=0 && (<table className="table-auto w-full rounded-xl overflow-hidden">
-       <thead className='bg-green-800 text-white'>
+       <thead className='bg-green-800 text-white mb-10'>
             <tr>
               <th className='py-2'>Site</th>
               <th className='py-2'>Username</th>
@@ -165,7 +208,7 @@ const copyText = (text)=>{
               </td>
               <td className='py-2 text-center w-32'>
                    <div className='flex justify-center items-center'>
-                <a href={item.site} target='_blank'>{item.password}</a>
+                <a href={item.site} target='_blank'>{"*".repeat(item.password.length)}</a>
                 <div className='cursor-pointer' onClick={() => {copyText(item.password)}}>
                   <i className="fa-solid fa-copy"></i>
                 </div>
